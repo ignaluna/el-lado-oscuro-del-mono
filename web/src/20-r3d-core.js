@@ -7,6 +7,8 @@ function poseFromShot(s) {
   return { x: s.pos[0], y: s.pos[1], z: s.pos[2], yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov: s.fov };
 }
 const aspectNow = () => window.innerWidth / Math.max(1, window.innerHeight);
+/** Where a visitor stands on arriving at a floor (z, just outside the elevator's doorway, which opens at z < 1.55). */
+const FLOOR_STAND_Z = 2.7;
 
 Object.assign(Shots, {
   PANEL: [-0.92, 1.5, -0.26],
@@ -34,7 +36,7 @@ Object.assign(Shots, {
   /** Standing just outside the cabin on a floor, looking away from the elevator (+Z). */
   floor(a) {
     const aim = world.floorAim ? world.floorAim(a) : null; // a world may turn its first view (the level, on phones)
-    return { pos: [0, 1.6, 2.7], target: aim || [0, a >= 1 ? 2.35 : 2.9, 14], fov: a >= 1 ? 48 : 62 };
+    return { pos: [0, 1.6, FLOOR_STAND_Z], target: aim || [0, a >= 1 ? 2.35 : 2.9, 14], fov: a >= 1 ? 48 : 62 };
   },
 });
 

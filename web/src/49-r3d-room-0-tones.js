@@ -41,10 +41,22 @@ function coverLens(V, a, wide, phone) {
 /** The cover's pixel (px, py) at a depth Z from the eye → the set (x to the viewer's right, y up, z toward the visitor; the drawing's plane at z = 0). */
 const coverPoint = (V, f, yh) => (px, py, Z = V.Z0) => [((px - V.cx) * Z) / f, V.H + ((yh - py) * Z) / f, V.Z0 - Z];
 
-/** A camera pose that looks from `camL` at `tgtL` (points of the root's frame) with the target at (sx, sy) of the screen. */
+/** The widest a close look may open its lens (vertical degrees) to keep the patch whole instead of backing up. */
+const COVER_FOV_MAX = 90;
+/**
+ * A camera pose that looks from `camL` at `tgtL` (points of the root's frame) with the target at (sx, sy) of the screen.
+ * A close look never stands farther back than the spot where the visitor arrived (FLOOR_STAND_Z): on a narrow phone a big patch
+ * would otherwise push the camera through the elevator's doorway into the cabin. When it would, the camera comes forward along
+ * its line to the target and the lens opens by the same ratio (a dolly zoom), so the patch keeps its size and place on screen.
+ */
 function coverAim(root, V3, camL, tgtL, sx, sy, fov, a) {
   root.updateMatrixWorld();
   const cw = root.localToWorld(V3(...camL)), tw = root.localToWorld(V3(...tgtL));
+  if (cw.z < FLOOR_STAND_Z && tw.z > FLOOR_STAND_Z) {
+    const k = (tw.z - FLOOR_STAND_Z) / (tw.z - cw.z); // the share of the distance kept
+    cw.set(tw.x + (cw.x - tw.x) * k, tw.y + (cw.y - tw.y) * k, FLOOR_STAND_Z);
+    fov = Math.min(COVER_FOV_MAX, (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) / k));
+  }
   const dx = tw.x - cw.x, dy = tw.y - cw.y, dz = tw.z - cw.z, tanV = Math.tan((fov * Math.PI) / 360), tanH = tanV * a;
   return { x: cw.x, y: cw.y, z: cw.z, fov, yaw: Math.atan2(-dx, -dz) - Math.atan((0.5 - sx) * 2 * tanH), pitch: Math.atan2(dy, Math.hypot(dx, dz)) - Math.atan((0.5 - sy) * 2 * tanV) };
 }
