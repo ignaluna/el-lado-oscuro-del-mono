@@ -98,6 +98,8 @@ function distRewrite(urlPath) {
   }
   return null;
 }
+/** Netlify's own toolbar, which Netlify injects into deploy previews only (never on the published site): not the page's CSP problem. */
+const previewToolbar = (v) => !/app\.netlify\.com/.test(v);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp' };
 
 /**
@@ -2152,7 +2154,7 @@ const SCENARIOS = {
       check(!!title && lines > 0 && (await q.locator('#fr-title').isVisible()), `dedication shown: «${title}» (${lines} lines)`);
       check((await q.locator('#fr-listen').isVisible()) && (await q.locator('#fr-listen').textContent()).trim() === 'ESCUCHAR EL DISCO', 'main button «ESCUCHAR EL DISCO» visible');
       check((await q.locator('#fr-enter').isVisible()) && (await q.locator('#fr-enter').textContent()).trim() === 'ENTRAR AL ELEVADOR', 'button «ENTRAR AL ELEVADOR» visible');
-      check((await q.locator('iframe').count()) === 0, 'no player before the tap');
+      check((await q.locator(PLAYER_FRAMES).count()) === 0, 'no player before the tap');
       await qshot('dedication');
 
       await press('#fr-listen');
@@ -2196,7 +2198,7 @@ const SCENARIOS = {
       await q.evaluate(() => window.__eldom.ready);
       const r = await until((s) => s.phase === 'open', 15000);
       check(r.phase === 'open' && r.remainingMs <= 0, `after a reload at the site's address the building stays open on this device (phase ${r.phase})`);
-      const v = await q.evaluate(() => window.__csp || []);
+      const v = (await q.evaluate(() => window.__csp || [])).filter(previewToolbar);
       check(!v.length, 'no CSP violations' + (v.length ? ': ' + [...new Set(v)].join(' | ') : ''));
       check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     } catch (e) {
@@ -4649,7 +4651,7 @@ async function run() {
         } catch {}
       }
       if (extUrl || dist) {
-        const v = await p.evaluate(() => window.__csp || []).catch(() => []);
+        const v = (await p.evaluate(() => window.__csp || []).catch(() => [])).filter(previewToolbar);
         if (v.length) { failed = true; log('CSP VIOLATIONS: ' + [...new Set(v)].join(' | ')); }
       }
       const pageErrors = errors.filter((e) => e.startsWith('pageerror'));
