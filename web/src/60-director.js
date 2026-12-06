@@ -86,6 +86,7 @@ function syncUI() {
   note.hidden = !(p === 'prelaunch' && pend); go.hidden = !(p === 'open' && pend);
   if (pend) { note.textContent = `Te invitaron a «${pend.title}». Abre cuando llegue el ascensor.`; go.textContent = `Te invitaron a «${pend.title}» — entrar`; }
   $('#captions').classList.toggle('busy', !!ov);
+  Report.sync();
   { // a minimized "Mientras esperás" follows what is open; on phones the sign-up plate makes room below it
     const lp = Listen.portal(), mini = !!(lp && lp.mini);
     document.documentElement.style.setProperty('--mini-reserve', mini && ov === 'form' && window.innerWidth <= 720 ? Listen.TOP + lp.el.offsetHeight + 12 + 'px' : '0px');
@@ -390,6 +391,7 @@ function closeOverlays() {
   if (App.overlay === 'level') { $('#lv-card').hidden = true; App.overlay = null; }
   if (App.overlay === 'trial') { $('#trial').hidden = true; App.overlay = null; }
   if (App.overlay === 'reveal') { $('#reveal').hidden = true; App.overlay = null; }
+  if (App.overlay === 'amigxs') Friends.close();
   closePortal();
   for (const ch of ['cam', 'reg']) Seq.cancel(ch);
 }
@@ -928,6 +930,7 @@ const Input = (() => {
     else if (App.overlay === 'reveal') Reveal.stay();
     else if (App.overlay === 'invite') Invite.close();
     else if (App.overlay === 'gate') Gate.dismiss();
+    else if (App.overlay === 'amigxs') Friends.back();
     else if (App.overlay === 'form') Register.close(false);
     else if (App.overlay === 'question' || App.overlay === 'listen') Listen.close();
     else if (world.phase === 'gallery') { if (world.gallery.at >= 0) Gallery.back(); else Gallery.leave(); }
@@ -1224,6 +1227,10 @@ function initUI() {
   for (const p of ['spotify']) if (!PLATFORMS.includes(p)) { $('#g-' + p).hidden = true; $('#q-' + p).hidden = true; } // hidden platform: its tokens are never shown
   if (!PLATFORM_CHOICE) { $('#g-youtube').textContent = COPY.enter; $('#gate-ask').hidden = true; $('#question-title').hidden = true; }
   $('#g-close').addEventListener('click', () => Gate.dismiss());
+  $('#fr-listen').addEventListener('click', () => Friends.listen());
+  $('#fr-enter').addEventListener('click', () => Friends.enter());
+  window.addEventListener('resize', () => Friends.place());
+  for (const ev of ['pointerdown', 'focus', 'click']) $('#report-open').addEventListener(ev, () => Report.refresh()); // (the click runs before the link opens)
   $('#cap-invited-go').addEventListener('click', () => { const tr = Gate.pending(); if (tr) Gate.open(tr); });
   window.addEventListener('hashchange', () => {
     const tr = Links.trackFromHash();
@@ -1283,6 +1290,7 @@ async function boot() {
   const fill = $('#boot-fill');
   const progress = (v) => { fill.style.transform = `scaleX(${v})`; };
   Progress.load(); // first: the panels and the book are drawn from it
+  Friends.admit(); // before anything reads the clock: the mail's link opens the building early on this device
   checkCatalog();
   progress(0.12);
   await loadFonts();
@@ -1306,7 +1314,8 @@ async function boot() {
   const invited = Links.trackFromHash(); // opened from an invitation to one world
   if (invited) Gate.remember(invited);
   applyPrelaunch();
-  if (Clock.remaining() <= 0) {
+  if (Friends.here()) Friends.open(); // the mail's link: the dedication first
+  else if (Clock.remaining() <= 0) {
     if (invited) Gate.open(invited);
     else if (GALLERY.enabled && location.hash === '#' + GALLERY.id) Gallery.apply();
     else { world.countdown.alpha = 0; world.say.subtitle.alpha = 0; launch(false); }
@@ -1328,7 +1337,7 @@ async function boot() {
   let readyRes;
   window.__eldom = {
     ready: new Promise((res) => { readyRes = res; }),
-    config: () => ({ platforms: [...PLATFORMS], release: RELEASE_AT, demo: DEMO_ALBUM, gallery: { enabled: GALLERY.enabled, pieces: GALLERY.pieces.map(({ id, src, title, caption, thanks }) => ({ id, src, title, caption, thanks })), thanks: GALLERY.thanks.lines }, tracks: tracks.map((t) => ({ album: t.album, floor: t.floor, id: t.id, title: t.title, chapter: t.chapter || null, element: t.element || null, youtubeVideoId: t.youtubeVideoId, youtubeStartSeconds: t.youtubeStartSeconds, spotifyTrackUri: t.spotifyTrackUri, spotifyAlbumId: t.spotifyAlbumId, durationSeconds: t.durationSeconds })), level: { floor: Level.floor(), trackId: LEVEL.trackId, symbols: LEVEL.symbols, stones: LEVEL.stones }, rooms: Object.keys(ROOMS), catalog: App.catalog || [],
+    config: () => ({ platforms: [...PLATFORMS], release: RELEASE_AT, reportWhatsapp: REPORT_WHATSAPP, demo: DEMO_ALBUM, gallery: { enabled: GALLERY.enabled, pieces: GALLERY.pieces.map(({ id, src, title, caption, thanks }) => ({ id, src, title, caption, thanks })), thanks: GALLERY.thanks.lines }, tracks: tracks.map((t) => ({ album: t.album, floor: t.floor, id: t.id, title: t.title, chapter: t.chapter || null, element: t.element || null, youtubeVideoId: t.youtubeVideoId, youtubeStartSeconds: t.youtubeStartSeconds, spotifyTrackUri: t.spotifyTrackUri, spotifyAlbumId: t.spotifyAlbumId, durationSeconds: t.durationSeconds })), level: { floor: Level.floor(), trackId: LEVEL.trackId, symbols: LEVEL.symbols, stones: LEVEL.stones }, rooms: Object.keys(ROOMS), catalog: App.catalog || [],
       book: { opening: BOOK.opening.map((p) => p.id), pages: BOOK.pages.map((p) => ({ id: p.id, foundIn: p.foundIn })), closing: BOOK.closing.id, back: BOOK.back.id }, bookText: BOOK_TEXT }),
     state() {
       const port = PlayerPortal.current;
@@ -1337,7 +1346,7 @@ async function boot() {
         embedMode: Embeds.mode, embedsBlocked: Embeds.blocked, portal: port ? port.info() : null, remainingMs: Clock.remaining(),
         formOpen: App.overlay === 'form', overlay: App.overlay, reducedMotion: world.reduced, registered: world.called,
         invite: App.overlay === 'invite' ? { floor: Invite.track ? Invite.track.floor : 0, url: Invite.url, message: Invite.message(), status: $('#invite-status').textContent } : null,
-        pendingInvite: Gate.pending() ? Gate.pending().id : null, hash: location.hash,
+        pendingInvite: Gate.pending() ? Gate.pending().id : null, hash: location.hash, path: location.pathname, friends: Friends.debug(), report: Report.debug(),
         gallery: { at: world.gallery.at, from: Gallery.from, count: Gallery.count(), floor: GALLERY_FLOOR, guided: Gallery.guided() },
         level: Level.s ? Level.debug() : null,
         room: Room.debug(),
