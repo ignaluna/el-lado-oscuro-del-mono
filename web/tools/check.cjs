@@ -2115,10 +2115,12 @@ const ROOM_WALKS = {
 
 const SCENARIOS = {
   // The early entrance (/amigxs) as the mail's link opens it: a fresh session (nothing stored), the dedication and its two
-  // buttons; "Escuchar el disco" → the first song plays from that one tap (nothing inside the player is touched), with the
+  // buttons (the elevator first) and «ALGO SE ROMPIÓ»; "Escuchar el disco" → the first song plays from that one tap (nothing inside the player is touched), with the
   // nine songs listed in the band's order; a song from the list plays from its own start; "Entrar al Elevador" → the cabin,
   // at the site's own address, and the building stays open on that device after a reload. Meanwhile the public page
-  // still counts down for everyone else. Run with --viewport mobile (or both), and with --url for the deployed site.
+  // still counts down for everyone else, without the report button. From the cabin a report is sent, and an error the
+  // page does not handle is reported by itself: both land in the "Reportes" sheet of the mock (the real Code.gs).
+  // Run with --viewport mobile (or both), and with --url for the deployed site.
   async amigxs(p, shot, log) {
     const check = (ok, what) => { log((ok ? 'ok    ' : 'FAIL  ') + what); if (!ok) throw new Error(what); };
     const cfg = await ev(p, () => window.__eldom.config());
@@ -2126,6 +2128,7 @@ const SCENARIOS = {
     const before = Date.parse(cfg.release) > Date.now();
     const pub = await state(p);
     if (before) check(pub.phase === 'prelaunch' && !pub.friends.admitted, 'the public page still counts down for a visitor without the link');
+    check(!pub.report.on && !(await p.locator('#report-open').isVisible()), 'no «ALGO SE ROMPIÓ» for a visitor without the link');
     const size = p.viewportSize();
     const vp = Object.keys(VIEWPORTS).find((k) => VIEWPORTS[k].viewport.width === size.width && VIEWPORTS[k].viewport.height === size.height) || 'desktop'; // the run's own device
     const touch = !!VIEWPORTS[vp].hasTouch;
@@ -2134,6 +2137,9 @@ const SCENARIOS = {
     const ctx = await p.context().browser().newContext(VIEWPORTS[vp]); // a new session: no storage, no earlier visit
     if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(root) || flag('dist')) await ctx.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`)); });
     await ctx.route(/^https:\/\/tracker\.metricool\.com\//, (route) => TrackerMock.fulfill(route)); // never a visit from a test
+    LeadsMock.reset();
+    if (!flag('real-leads')) await ctx.route(/^https:\/\/script\.google(usercontent)?\.com\//, (route) => LeadsMock.fulfill(route)); // reports reach the mock sheet only
+    const reports = () => { const sh = LeadsMock.sim.book.getSheetByName('Reportes'); return sh ? sh.cells.slice(1) : []; };
     const q = await ctx.newPage();
     const errors = [];
     q.on('pageerror', (e) => errors.push(e.message));
@@ -2152,8 +2158,9 @@ const SCENARIOS = {
       check(a.remainingMs <= 0, 'this device finds the building open (no countdown)');
       const title = (await q.locator('#fr-title').textContent()).trim(), lines = await q.locator('#fr-dedication p').count();
       check(!!title && lines > 0 && (await q.locator('#fr-title').isVisible()), `dedication shown: «${title}» (${lines} lines)`);
-      check((await q.locator('#fr-listen').isVisible()) && (await q.locator('#fr-listen').textContent()).trim() === 'ESCUCHAR EL DISCO', 'main button «ESCUCHAR EL DISCO» visible');
-      check((await q.locator('#fr-enter').isVisible()) && (await q.locator('#fr-enter').textContent()).trim() === 'ENTRAR AL ELEVADOR', 'button «ENTRAR AL ELEVADOR» visible');
+      check((await q.locator('#fr-enter.fr-main').isVisible()) && (await q.locator('#fr-enter').textContent()).trim() === 'ENTRAR AL ELEVADOR', 'main button «ENTRAR AL ELEVADOR» visible');
+      check((await q.locator('#fr-listen:not(.fr-main)').isVisible()) && (await q.locator('#fr-listen').textContent()).trim() === 'ESCUCHAR EL DISCO', 'second button «ESCUCHAR EL DISCO» visible');
+      check((await q.locator('#fr-dedication').textContent()).includes('ALGO SE ROMPIÓ') && (await q.locator('#report-open').isVisible()), 'the dedication asks for reports and «ALGO SE ROMPIÓ» is on screen');
       check((await q.locator(PLAYER_FRAMES).count()) === 0, 'no player before the tap');
       await qshot('dedication');
 
@@ -2165,6 +2172,7 @@ const SCENARIOS = {
       check(JSON.stringify(b.friends.list) === JSON.stringify(record.map((t) => t.id)), `the nine songs, in order: ${record.map((t) => t.title).join(' · ')}`);
       const shown = (await q.locator('#fr-list .fr-t').allTextContents()).map((s) => s.trim());
       check(JSON.stringify(shown) === JSON.stringify(record.map((t) => t.title)), 'the list shows their titles in that order');
+      check(!(await q.locator('#report-open').isVisible()), 'the report button steps aside while the list is on screen');
       // it must start by itself: nothing inside the player is clicked (an ad that starts counts as started, then it is skipped when allowed)
       const tTap = Date.now();
       const yt = q.frameLocator('iframe[src*="youtube.com/embed"]');
@@ -2193,6 +2201,26 @@ const SCENARIOS = {
       check(c.path === new URL(root).pathname, `the address becomes the site's own (${c.path})`);
       await wait(1200);
       await qshot('cabin');
+      // «ALGO SE ROMPIÓ» from the cabin: a line, a contact, and where the visitor was goes along
+      check(await q.locator('#report-open').isVisible(), '«ALGO SE ROMPIÓ» is on screen in the cabin');
+      await press('#report-open');
+      await q.locator('#report-msg').fill('Prueba: el botón del piso 3 no respondió');
+      await q.locator('#report-contact').fill('@prueba.amigxs');
+      await qshot('report');
+      await press('#report-send');
+      await q.waitForFunction(() => /Gracias/.test(document.getElementById('report-status').textContent), null, { timeout: 20000 });
+      const man = reports().find((row) => row[1] === 'Persona');
+      check(!!man && man[2] === 'Prueba: el botón del piso 3 no respondió' && man[3] === '@prueba.amigxs' && /cabin/.test(man[4]) && man[5].includes('×') && !!man[10],
+        `the report reached the sheet: «${man && man[2]}» · ${man && man[4]} · ${man && man[6]}`);
+      await q.waitForFunction(() => document.getElementById('report').hidden, null, { timeout: 8000 });
+      // an error nobody handles is reported by itself (and only once)
+      await q.evaluate(() => { for (let i = 0; i < 2; i++) setTimeout(() => { throw new Error('amigxs: automatic report test'); }, 0); });
+      const t0 = Date.now();
+      while (!reports().some((row) => row[1] === 'Automático') && Date.now() - t0 < 15000) await wait(300);
+      await wait(1500);
+      const auto = reports().filter((row) => row[1] === 'Automático');
+      check(auto.length === 1 && auto[0][2].includes('amigxs: automatic report test'), `an unhandled error was reported by itself, once (${auto.length}): ${auto[0] ? auto[0][2].slice(0, 90) : '—'}`);
+      errors.splice(0, errors.length, ...errors.filter((m) => !m.includes('amigxs: automatic report test'))); // (thrown on purpose)
       await q.reload();
       await q.waitForFunction(() => window.__eldom && window.__eldom.ready, null, { timeout: 30000 });
       await q.evaluate(() => window.__eldom.ready);

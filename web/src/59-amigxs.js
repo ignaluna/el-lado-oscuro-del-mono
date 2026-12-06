@@ -1,7 +1,8 @@
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // FRIENDS  (/amigxs: the early entrance for the people who signed up — a dedication, the record in order, the elevator)
 //   The link in their mail is the site's address plus "/amigxs": no login. Opening it admits the device, which then sees
-//   the building open before RELEASE_AT (FRIENDS in the config). "Escuchar el disco" opens the official player at the
+//   the building open before RELEASE_AT (FRIENDS in the config). The dedication asks them to report what breaks
+//   (src/59-report.js); "Entrar al Elevador" is the main way in. "Escuchar el disco" opens the official player at the
 //   first song: the album video carries the nine in order, and the list beside it follows the one that sounds and jumps
 //   to any other. "Entrar al Elevador" stops the record, takes the site's own address and walks into the cabin.
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -46,7 +47,7 @@ const Friends = {
         t.durationSeconds ? h('span', { class: 'fr-d', text: this.mmss(t.durationSeconds) }) : null))));
     this.show('dedication');
     $('#amigxs').hidden = false;
-    $('#fr-listen').focus({ preventScroll: true });
+    $('#fr-enter').focus({ preventScroll: true });
     live(`${FRIENDS.title}. ${FRIENDS.lines.join(' ')}`);
     syncUI();
   },
@@ -54,6 +55,7 @@ const Friends = {
     this.view = view;
     const el = $('#amigxs'), listening = view === 'listening';
     el.classList.toggle('listening', listening);
+    Report.sync();
     $('#fr-disc').hidden = !listening;
     if (!listening) { clearInterval(this.timer); this.timer = null; this.current = null; el.style.paddingLeft = el.style.paddingBottom = ''; }
   },
@@ -106,7 +108,7 @@ const Friends = {
     if (App.overlay !== 'amigxs' || this.view !== 'listening') return;
     this.show('dedication');
     closePortal();
-    $('#fr-listen').focus({ preventScroll: true });
+    $('#fr-enter').focus({ preventScroll: true });
   },
   /** "Entrar al Elevador": the record stops, the address becomes the site's own and the visitor walks into the cabin. */
   enter() {

@@ -90,3 +90,61 @@ test('when another sign-up holds the sheet too long, the answer is "busy" (the s
   assert.deepEqual(post(LEAD), { ok: false, error: 'busy' });
   assert.equal(rows().length, 0);
 });
+
+// ── reports from the early entrance (/amigxs): «ALGO SE ROMPIÓ» and the errors the page catches by itself ──
+
+const REPORT = {
+  kind: 'report', type: 'manual', message: 'Toqué el pato y no pasó nada', contact: '@alguien',
+  where: 'floor · piso 5 (Pato)', device: 'Mozilla/5.0 (Linux; Android 14) · 390×844 @2 táctil', scene: '3d lite',
+  playing: 'youtube oFGp6q5RD-k 912s sonando', address: 'https://monosdelambiente.uy/', context: '{"uptime":42}', visit: 'abc123', website: '',
+};
+const reports = (book) => { const s = book.getSheetByName('Reportes'); return s ? s.cells.slice(1).map((r) => [...r]) : []; };
+
+test('a report goes to its own sheet, with its headers, and never to the sign-ups', () => {
+  const { post, book, rows, ctx } = load();
+  assert.deepEqual(post(REPORT), { ok: true, id: 'id-1' });
+  const sheet = book.getSheetByName('Reportes');
+  assert.deepEqual(sheet.cells[0], [...ctx.REPORT_HEADERS]);
+  assert.equal(sheet.frozen, 1);
+  assert.deepEqual(reports(book), [['2026-10-23 12:00:00', 'Persona', 'Toqué el pato y no pasó nada', '@alguien', 'floor · piso 5 (Pato)',
+    'Mozilla/5.0 (Linux; Android 14) · 390×844 @2 táctil', '3d lite', 'youtube oFGp6q5RD-k 912s sonando', 'https://monosdelambiente.uy/',
+    '{"uptime":42}', 'abc123', 'id-1']]);
+  assert.equal(rows().length, 0);
+});
+
+test('a report needs no contact and no message; an automatic one is marked as such', () => {
+  const { post, book } = load();
+  assert.equal(post({ ...REPORT, message: '', contact: '' }).ok, true);
+  assert.equal(post({ ...REPORT, type: 'error', message: 'TypeError: x is undefined @ index.html:12:3', contact: '' }).ok, true);
+  const r = reports(book);
+  assert.equal(r.length, 2);
+  assert.deepEqual([r[0][1], r[0][2], r[0][3]], ['Persona', '', '']);
+  assert.deepEqual([r[1][1], r[1][2]], ['Automático', 'TypeError: x is undefined @ index.html:12:3']);
+});
+
+test('a sign-up still works next to reports (same address)', () => {
+  const { post, book, rows } = load();
+  post(REPORT);
+  assert.deepEqual(post(LEAD), { ok: true, id: 'id-2' });
+  assert.equal(rows().length, 1);
+  assert.equal(reports(book).length, 1);
+});
+
+test('an invalid report is refused; a bot report is told yes and stored nowhere', () => {
+  const { post, book, rows } = load();
+  for (const bad of [{ ...REPORT, type: 'otro' }, { ...REPORT, type: undefined }, { ...REPORT, type: 'error', message: '' }]) {
+    assert.deepEqual(post(bad), { ok: false, error: 'invalid' }, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.equal(post({ ...REPORT, website: 'http://spam.example' }).ok, true);
+  assert.equal(reports(book).length, 0);
+  assert.equal(rows().length, 0);
+});
+
+test('report text is trimmed to size, and a formula-like message stays text', () => {
+  const { post, book } = load();
+  post({ ...REPORT, message: '=IMPORTXML("http://x")' + 'x'.repeat(3000), context: 'c'.repeat(9000) });
+  const r = reports(book)[0];
+  assert.ok(r[2].startsWith('=IMPORTXML')); // stored as typed (the apostrophe that keeps it text is not part of the value)
+  assert.equal(r[2].length, 1500);
+  assert.equal(r[9].length, 4000);
+});

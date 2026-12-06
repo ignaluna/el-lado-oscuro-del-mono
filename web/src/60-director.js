@@ -86,6 +86,7 @@ function syncUI() {
   note.hidden = !(p === 'prelaunch' && pend); go.hidden = !(p === 'open' && pend);
   if (pend) { note.textContent = `Te invitaron a «${pend.title}». Abre cuando llegue el ascensor.`; go.textContent = `Te invitaron a «${pend.title}» — entrar`; }
   $('#captions').classList.toggle('busy', !!ov);
+  Report.sync();
   { // a minimized "Mientras esperás" follows what is open; on phones the sign-up plate makes room below it
     const lp = Listen.portal(), mini = !!(lp && lp.mini);
     document.documentElement.style.setProperty('--mini-reserve', mini && ov === 'form' && window.innerWidth <= 720 ? Listen.TOP + lp.el.offsetHeight + 12 + 'px' : '0px');
@@ -917,6 +918,7 @@ const Input = (() => {
     if (Room.inspecting() && !Room.busy) Room.backStep();
   }
   function escape() {
+    if (Report.isOpen) { Report.close(); return; }
     if (SpNotice.isOpen) { SpNotice.close(); return; }
     if (!$('#privacy').hidden) { $('#privacy').hidden = true; $('#privacy-link').focus(); return; }
     if (App.overlay === 'level') { Level.keep(); return; }
@@ -1229,6 +1231,9 @@ function initUI() {
   $('#fr-listen').addEventListener('click', () => Friends.listen());
   $('#fr-enter').addEventListener('click', () => Friends.enter());
   window.addEventListener('resize', () => Friends.place());
+  $('#report-open').addEventListener('click', () => Report.open());
+  $('#report-close').addEventListener('click', () => Report.close());
+  $('#report-send').addEventListener('click', () => Report.submit());
   $('#cap-invited-go').addEventListener('click', () => { const tr = Gate.pending(); if (tr) Gate.open(tr); });
   window.addEventListener('hashchange', () => {
     const tr = Links.trackFromHash();
@@ -1319,6 +1324,7 @@ async function boot() {
     else { world.countdown.alpha = 0; world.say.subtitle.alpha = 0; launch(false); }
   } else if (GALLERY.enabled && location.hash === '#' + GALLERY.id) Gallery.apply();
   App.booted = true;
+  Report.flush(); // reports that waited on this device (quietly, in the background)
   const ready = new Promise((res) => { App.readyResolve = res; });
   startLoop();
   await ready;
@@ -1344,7 +1350,7 @@ async function boot() {
         embedMode: Embeds.mode, embedsBlocked: Embeds.blocked, portal: port ? port.info() : null, remainingMs: Clock.remaining(),
         formOpen: App.overlay === 'form', overlay: App.overlay, reducedMotion: world.reduced, registered: world.called,
         invite: App.overlay === 'invite' ? { floor: Invite.track ? Invite.track.floor : 0, url: Invite.url, message: Invite.message(), status: $('#invite-status').textContent } : null,
-        pendingInvite: Gate.pending() ? Gate.pending().id : null, hash: location.hash, path: location.pathname, friends: Friends.debug(),
+        pendingInvite: Gate.pending() ? Gate.pending().id : null, hash: location.hash, path: location.pathname, friends: Friends.debug(), report: Report.debug(),
         gallery: { at: world.gallery.at, from: Gallery.from, count: Gallery.count(), floor: GALLERY_FLOOR, guided: Gallery.guided() },
         level: Level.s ? Level.debug() : null,
         room: Room.debug(),

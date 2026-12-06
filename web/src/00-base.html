@@ -428,6 +428,21 @@ button{font-family:inherit;color:inherit}
 #amigxs.listening #fr-intro,#amigxs.listening #fr-listen{display:none}
 #amigxs.listening .fr-acts{margin-top:4px}
 @media (max-width:639px),(max-height:700px){#fr-list button{min-height:40px;padding:6px 10px}.fr-t{font-size:17px}}
+
+/* ---- «ALGO SE ROMPIÓ»: the corner button (below the sound toggle) and its plate; only for the early entrance ---- */
+#report-open{position:fixed;z-index:21;top:calc(env(safe-area-inset-top,0px) + 52px);right:14px;min-height:44px;background:none;border:0;padding:8px 6px;font-family:var(--f-caps);font-size:11px;letter-spacing:.24em;color:var(--error);cursor:pointer;text-shadow:0 1px 0 #000;transition:color .3s}
+#report-open:hover,#report-open:focus-visible{color:var(--ivory)}
+#report{position:fixed;z-index:50;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100% - 24px);overflow:auto;padding:22px 22px 16px;text-align:left;background-color:#0d0d10;background-image:var(--metal-noise,none);
+  box-shadow:inset 0 0 0 1px rgba(235,229,213,.4),inset 0 0 0 6px #0a0a0c,inset 0 0 0 7px rgba(235,229,213,.16)}
+#report .plate-x{right:20px;top:14px}
+#report h3{margin:0 64px 8px 0;font-family:var(--f-display);font-style:italic;font-weight:400;font-size:21px;line-height:1.2;color:var(--ivory)}
+.rep-note{margin:0 0 14px;font-family:var(--f-mono);font-size:13px;line-height:1.5;color:rgba(235,229,213,.78)}
+.rep-label{display:block;margin:0 0 6px;font-family:var(--f-caps);font-size:10.5px;letter-spacing:.2em;color:rgba(235,229,213,.65)}
+#report textarea,#report input{display:block;width:100%;margin:0 0 14px;padding:10px;border:0;border-radius:0;background:#060608;color:var(--ivory);font-family:var(--f-mono);font-size:16px;line-height:1.4;box-shadow:inset 0 0 0 1px rgba(235,229,213,.3)}
+#report textarea{resize:vertical;min-height:84px}
+#report textarea:focus,#report input:focus{outline:0;box-shadow:inset 0 0 0 1px var(--ivory)}
+#report .inv-act{width:100%}
+#report-status{min-height:19px;margin:10px 0 0;font-family:var(--f-mono);font-size:12.5px;line-height:1.4;color:rgba(235,229,213,.85)}
 </style>
 
 <div id="stage" aria-hidden="true"></div>
@@ -563,11 +578,24 @@ button{font-family:inherit;color:inherit}
       <ol id="fr-list" aria-label="Las nueve canciones, en orden"></ol>
     </div>
     <div class="fr-acts">
-      <button id="fr-listen" class="fr-act fr-main" type="button">ESCUCHAR EL DISCO</button>
-      <button id="fr-enter" class="fr-act" type="button">ENTRAR AL ELEVADOR</button>
+      <button id="fr-enter" class="fr-act fr-main" type="button">ENTRAR AL ELEVADOR</button>
+      <button id="fr-listen" class="fr-act" type="button">ESCUCHAR EL DISCO</button>
     </div>
   </div>
 </div>
+
+<button id="report-open" type="button" hidden>ALGO SE ROMPIÓ</button>
+<section id="report" hidden role="dialog" aria-labelledby="report-title">
+  <button id="report-close" class="plate-x" type="button">CERRAR</button>
+  <h3 id="report-title">¿Qué se rompió?</h3>
+  <p class="rep-note">Va solo dónde estabas, qué estaba sonando y qué celular o compu usás. Nada más.</p>
+  <label class="rep-label" for="report-msg">QUÉ PASÓ (SI QUERÉS)</label>
+  <textarea id="report-msg" rows="3" maxlength="1500" placeholder="Por ejemplo: toqué el pato y no pasó nada"></textarea>
+  <label class="rep-label" for="report-contact">CÓMO TE AVISAMOS CUANDO ESTÉ ARREGLADO (SI QUERÉS)</label>
+  <input id="report-contact" type="text" maxlength="120" autocomplete="off" placeholder="Tu WhatsApp, mail o Instagram">
+  <button id="report-send" class="inv-act wide" type="button">MANDAR</button>
+  <p id="report-status" role="status" aria-live="polite"></p>
+</section>
 
 <div id="privacy" hidden role="dialog" aria-labelledby="privacy-title">
   <h3 id="privacy-title">POLÍTICA DE PRIVACIDAD</h3>
@@ -629,17 +657,18 @@ button{font-family:inherit;color:inherit}
 const RELEASE_AT = "2026-12-11T11:11:00-03:00";
 /**
  * Early entrance for the people who signed up: the link in their mail is this page's address plus "/amigxs" (no login).
- * It opens with the dedication and two ways in: the record, its nine songs in order, or the elevator, open before
- * RELEASE_AT. A device that opened the link once keeps the building open (localStorage "eldom.amigxs").
- * The dedication is a draft: replace these lines freely.
+ * They come first, and to help: the dedication says the building is almost ready and asks them to tell us when
+ * something breaks («ALGO SE ROMPIÓ», src/59-report.js). Then two ways in: the elevator (the main one: the ride is
+ * what needs testing) or the record, its nine songs in order. A device that opened the link once keeps the building
+ * open before RELEASE_AT (localStorage "eldom.amigxs"). The dedication is a draft: replace these lines freely.
  */
 const FRIENDS = {
   path: "amigxs",
   pre: "ENTRADA ANTICIPADA",
-  title: "Para vos, que esperaste con nosotros",
+  title: "Sos de las primeras personas en entrar",
   lines: [
-    "Te anotaste antes de que existiera. Por eso el disco llega primero a vos, antes del 11 de diciembre.",
-    "Gracias por acompañar.",
+    "El disco sale el 11 de diciembre. Antes de abrirle las puertas a todo el mundo, queremos que lo recorras vos.",
+    "Todavía no está terminado. Si algo se rompe, se traba o no se entiende, tocá «ALGO SE ROMPIÓ», arriba a la derecha: nos llega al instante y nos ayuda más de lo que imaginás.",
   ],
   signature: "MONOS DEL AMBIENTE",
 };
@@ -855,6 +884,9 @@ const LEVEL = {
 // COPY  (Spanish, Rioplatense voseo — verbatim from the copy deck)
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 const COPY = {
+  reportSending: "Mandando…",
+  reportThanks: "Gracias. Lo vamos a mirar.",
+  reportQueued: "No se pudo mandar ahora. Quedó guardado en este celular y sale solo la próxima vez que entres.",
   band: "MONOS DEL AMBIENTE",
   title: "EL LADO OSCURO DEL MONO",
   subtitle: "El ascensor todavía no llegó.",

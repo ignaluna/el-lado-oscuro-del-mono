@@ -43,6 +43,20 @@ Para comprobar que funciona, abrí esa dirección en el navegador. Tiene que mos
 - Para bajarla como Excel: **Archivo → Descargar → Microsoft Excel (.xlsx)**.
 - Compartila solo con quienes tengan que ver los datos: son datos personales.
 
+### La hoja «Reportes» (entrada anticipada, `/amigxs`)
+
+Quienes entran por el link del mail tienen el botón **ALGO SE ROMPIÓ**. Cada reporte llega a la misma dirección y el
+programa lo guarda en otra hoja, **Reportes**, que se crea sola con el primer reporte.
+
+- Columnas: Fecha · Tipo · Mensaje · Contacto · Dónde · Dispositivo · Escena · Sonando · Dirección · Contexto · Visita · ID.
+- **Tipo**: `Persona` si alguien tocó el botón (mensaje y contacto son opcionales), `Automático` si la página encontró
+  un error sola (llega sin que nadie haga nada: cada error una vez, hasta cinco por visita).
+- **Dónde** dice la pantalla, el piso y la sala; **Sonando**, el reproductor y el segundo; **Visita** es un código
+  anónimo del celular, para leer juntos los reportes de una misma persona.
+- **Contacto** es lo que la persona escribió para que le avisen cuando esté arreglado: escribile cuando lo arregles.
+- Para probar: abrí la web con `/amigxs`, entrá al Elevador, tocá **ALGO SE ROMPIÓ** y mandá. Aparece una fila en
+  **Reportes**.
+
 ## Probar que funciona, con tus datos
 
 1. Abrí <https://monosdelambiente.netlify.app> y tocá **AVISAME CUANDO SE ABRAN LAS PUERTAS**.
@@ -54,7 +68,8 @@ Si te anotaste antes de que la web estuviera conectada a la planilla, ese regist
 
 ## Si alguna vez cambia el programa
 
-Pegá el `Code.gs` nuevo y guardá. Después entrá a **Implementar → Administrar implementaciones**, tocá el lápiz y en **Versión** elegí **Nueva versión** → **Implementar**. La dirección `/exec` sigue siendo la misma.
+Pegá el `Code.gs` nuevo y guardá (por ejemplo, el que agregó la hoja **Reportes**: hasta publicarlo, los reportes no
+llegan y quedan esperando en cada celular). Después entrá a **Implementar → Administrar implementaciones**, tocá el lápiz y en **Versión** elegí **Nueva versión** → **Implementar**. La dirección `/exec` sigue siendo la misma.
 
 ## Para quien mantenga la web
 
