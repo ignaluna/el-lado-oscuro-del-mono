@@ -2970,6 +2970,77 @@ const SCENARIOS = {
     log(`${fails.length ? 'FAILED CHECKS: ' + fails.length : 'all checks passed'}`);
     if (fails.length) throw new Error(fails.length + ' failure-mode check(s) failed: ' + fails.join(' | '));
   },
+  // Every close look of every floor (and of the puzzle level) keeps the camera in the world: it never ends farther back than the
+  // spot where the visitor arrived, so it never backs through the elevator's doorway into the cabin. A narrow phone is the worst
+  // case (the patch looked at must fit the strip between the plate and the docked player). `--floors 3,7` limits the floors.
+  async closelook(p, shot, log) {
+    const fails = [];
+    const check = (cond, msg) => { if (!cond) fails.push(msg); log((cond ? 'ok    ' : 'FAIL  ') + msg); };
+    const only = (opt('floors', '') || '').split(',').filter(Boolean).map(Number);
+    // the hotspots that open a close look, per room (their ids in each ROOMS[id].hots)
+    const LOOKS = {
+      'en-una': ['rm-screen', 'rm-visor', 'rm-cup'],
+      'que-te-esta-pasando': ['rm-hole', 'rm-circuit', 'rm-plata', 'rm-exito', 'rm-amor', 'rm-sustancias'],
+      'el-lado-oscuro-del-mono': ['rm-salpicadura', 'rm-pelo', 'rm-firma', 'rm-dientes'],
+      'que-carajo': ['rm-palma', 'rm-manos', 'rm-gotas'],
+      explotar: ['rm-auriculares', 'rm-mono'],
+      pato: ['rm-casa', 'rm-anillo', 'rm-corazon'],
+      'casi-perdido': ['rm-pensamiento', 'rm-llamas'],
+      'no-me-perdones': ['rm-estrella', 'rm-vaso'],
+      portales: ['rm-escalera', 'rm-resplandor', 'rm-portal'],
+    };
+    /** The camera once its move has ended (two reads 300 ms apart agree). */
+    const settled = async (part) => {
+      let prev = null;
+      for (let t0 = Date.now(); Date.now() - t0 < 8000; await wait(300)) {
+        const s = await state(p), c = s.cam, key = `${c.x.toFixed(3)},${c.z.toFixed(3)},${c.fov.toFixed(2)}`;
+        if (prev === key && !s[part].busy) return s;
+        prev = key;
+      }
+      return state(p);
+    };
+    const toWide = async (part, back) => { for (let k = 0; k < 3 && (await state(p))[part].view !== 'wide'; k++) { await ev(p, back); await wait(1400); } };
+    let looked = 0;
+    for (let n = 1; n <= 9; n++) {
+      if (only.length && !only.includes(n)) continue;
+      await ev(p, () => { window.__eldom.dev.progressReset(); window.__eldom.dev.roomReset(); window.__eldom.dev.released(); });
+      await ev(p, (f) => window.__eldom.dev.arrive(f), n); await waitFloor(p, n); await wait(2600);
+      const arrived = await settled('room'), id = arrived.room.id, standZ = arrived.cam.z, seen = new Set();
+      log(`--- floor ${n}: ${id} (arrival z ${standZ.toFixed(2)})`);
+      // some looks open only later in the room: a second pass with the room solved
+      for (const pass of ['start', 'solved']) {
+        if (pass === 'solved') { await ev(p, () => window.__eldom.dev.roomSolve()); await wait(1500); }
+        for (const hot of LOOKS[id] || []) {
+          if (seen.has(hot)) continue;
+          await toWide('room', () => window.__eldom.ui.roomBack());
+          await ev(p, (h) => window.__eldom.ui.roomTap(h), hot); await wait(400);
+          const s = await settled('room');
+          if (s.room.view === 'wide') continue; // not open yet at this stage
+          seen.add(hot); looked++;
+          check(s.cam.z >= standZ - 0.02, `floor ${n} ${hot} → ${s.room.view}: camera z ${s.cam.z.toFixed(2)} (fov ${s.cam.fov.toFixed(0)}) must not be behind the arrival spot ${standZ.toFixed(2)}`);
+          if (n === 3 && hot === 'rm-dientes') await shot('dientes');
+        }
+      }
+      await toWide('room', () => window.__eldom.ui.roomBack());
+      if (!seen.size) log(`floor ${n}: no close look opened in either pass`);
+    }
+    if (!only.length) {
+      await ev(p, () => window.__eldom.dev.levelFloor()); await wait(3500);
+      const arrived = await settled('level'), standZ = arrived.cam.z;
+      log(`--- the puzzle level (arrival z ${standZ.toFixed(2)})`);
+      for (const hot of ['lv-wall', 'lv-box', 'lv-stones']) {
+        await toWide('level', () => window.__eldom.ui.levelGo('wide'));
+        await ev(p, (h) => window.__eldom.ui.levelTap(h), hot); await wait(400);
+        const s = await settled('level');
+        if (s.level.view === 'wide') { log(`level ${hot}: not open at this stage`); continue; }
+        looked++;
+        check(s.cam.z >= standZ - 0.02, `level ${hot} → ${s.level.view}: camera z ${s.cam.z.toFixed(2)} (fov ${s.cam.fov.toFixed(0)}) must not be behind the arrival spot ${standZ.toFixed(2)}`);
+      }
+    }
+    check(looked >= (only.length ? 1 : 15), `close looks measured: ${looked}`);
+    log(`${fails.length ? 'FAILED CHECKS: ' + fails.length : 'all checks passed'}`);
+    if (fails.length) throw new Error(fails.length + ' close-look check(s) failed: ' + fails.join(' | '));
+  },
   // The puzzle level end to end, with real taps: arrive by elevator (Pequeño Primate's "Tan Buena", basement −1, once
   // the basements are open), painting, hatch, a wrong try, the hint, the clue in the water, the deduced combination, the
   // object breaks into light (no chapter: the book is earned on the record's floors), "Nivel completado", reload, reset,
