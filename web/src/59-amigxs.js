@@ -2,7 +2,7 @@
 // FRIENDS  (/amigxs: the early entrance for the people who signed up — a dedication, the record in order, the elevator)
 //   The link in their mail is the site's address plus "/amigxs": no login. Opening it admits the device, which then sees
 //   the building open before RELEASE_AT (FRIENDS in the config). The dedication asks them to report what breaks
-//   (src/59-report.js); "Entrar al Elevador" is the main way in. "Escuchar el disco" opens the official player at the
+//   (WhatsApp, src/59-report.js); "Entrar al Elevador" is the main way in. "Escuchar el disco" opens the official player at the
 //   first song: the album video carries the nine in order, and the list beside it follows the one that sounds and jumps
 //   to any other. "Entrar al Elevador" stops the record, takes the site's own address and walks into the cabin.
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════

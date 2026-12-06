@@ -46,12 +46,11 @@ las pruebas.
   `_redirects` y `X-Robots-Tag: noindex`. Se prueba con `--scenario amigxs --viewport mobile` (`--dist`, o `--url` sobre
   una vista previa): una sesión nueva abre el link, toca el botón sin tocar el reproductor y verifica que suene «En una».
 - **«ALGO SE ROMPIÓ» (`src/59-report.js`).** Solo en los celulares que entraron por `/amigxs`: un botón arriba a la
-  derecha abre una placa con una línea opcional («qué pasó») y un contacto opcional («cómo te avisamos cuando esté
-  arreglado»). Solos van dónde estaba la persona (pantalla, piso, sala), qué sonaba, el dispositivo y la escena. Los
-  errores que la página no maneja se mandan solos (cada uno una vez, hasta cinco por visita). Todo llega a la hoja
-  **Reportes** de la misma planilla de los registros (`LEAD_ENDPOINT`, ver [LEEME.md](tools/leads/LEEME.md)); si no sale,
-  queda guardado en el celular y se manda en la próxima visita. La prueba `amigxs` manda uno de cada tipo a la planilla
-  simulada (el `Code.gs` real).
+  derecha abre WhatsApp al número de `REPORT_WHATSAPP` (`src/00-base.html`) con el mensaje ya escrito: la persona
+  cuenta qué pasó y lo manda. El mensaje lleva dónde estaba (pantalla, piso, sala), qué sonaba, el dispositivo, la
+  escena y los últimos errores que la página no manejó. La página no manda nada sola: sin servidor ni planilla, y el
+  chat sirve para avisarle cuando esté arreglado. La prueba `amigxs` abre el enlace (respondido en local, nunca un chat
+  real) y verifica el número y el mensaje.
 - `tools/preflight.cjs` — verifica los ids de YouTube (y los de Spotify solo si `PLATFORMS` lo incluye) y, con `--site`, el sitio publicado.
 - **YouTube solamente (`PLATFORMS`).** En `src/00-base.html`, `const PLATFORMS = ['youtube']` decide dónde se puede escuchar. Con una sola plataforma no se pregunta nada («¿POR DÓNDE QUERÉS VIAJAR?» en el ascensor, «¿DÓNDE QUERÉS ESCUCHAR?» en «Mientras esperás», la pregunta de la invitación): se va directo a YouTube y no aparece ningún texto ni control de Spotify (aviso «SPOTIFY SIN SESIÓN», inicio de sesión, «abrir en Spotify», enlaces al álbum, filas de Spotify en «Probar reproductores»). Un `'spotify'` guardado de visitas anteriores se ignora. Se escondió el 2026-11-21 porque iniciar sesión dentro del embed era demasiado complicado. El código de Spotify sigue intacto: agregar `'spotify'` a `PLATFORMS` y recompilar devuelve la elección. `tools/check.cjs` y `tools/preflight.cjs` leen ese valor y, mientras Spotify está escondido, saltean sus escenarios y filas con un aviso en el log (`SKIPPED …`). Una canción sin id de YouTube muestra «El audio llega con el disco» (nunca un reproductor de Spotify).
 - `tools/leads/` — la planilla de Google donde caen los registros: el programa (`Code.gs`), sus pruebas y cómo

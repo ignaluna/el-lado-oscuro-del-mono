@@ -2118,8 +2118,8 @@ const SCENARIOS = {
   // buttons (the elevator first) and «ALGO SE ROMPIÓ»; "Escuchar el disco" → the first song plays from that one tap (nothing inside the player is touched), with the
   // nine songs listed in the band's order; a song from the list plays from its own start; "Entrar al Elevador" → the cabin,
   // at the site's own address, and the building stays open on that device after a reload. Meanwhile the public page
-  // still counts down for everyone else, without the report button. From the cabin a report is sent, and an error the
-  // page does not handle is reported by itself: both land in the "Reportes" sheet of the mock (the real Code.gs).
+  // still counts down for everyone else, without the report button. From the cabin «ALGO SE ROMPIÓ» opens WhatsApp to
+  // the band with the message written (where, what was playing, device), and an error the page caught goes inside it.
   // Run with --viewport mobile (or both), and with --url for the deployed site.
   async amigxs(p, shot, log) {
     const check = (ok, what) => { log((ok ? 'ok    ' : 'FAIL  ') + what); if (!ok) throw new Error(what); };
@@ -2137,9 +2137,8 @@ const SCENARIOS = {
     const ctx = await p.context().browser().newContext(VIEWPORTS[vp]); // a new session: no storage, no earlier visit
     if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(root) || flag('dist')) await ctx.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`)); });
     await ctx.route(/^https:\/\/tracker\.metricool\.com\//, (route) => TrackerMock.fulfill(route)); // never a visit from a test
-    LeadsMock.reset();
-    if (!flag('real-leads')) await ctx.route(/^https:\/\/script\.google(usercontent)?\.com\//, (route) => LeadsMock.fulfill(route)); // reports reach the mock sheet only
-    const reports = () => { const sh = LeadsMock.sim.book.getSheetByName('Reportes'); return sh ? sh.cells.slice(1) : []; };
+    await ctx.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>WhatsApp</p>' })); // never a real chat from a test
+    const wantPhone = cfg.reportWhatsapp.replace(/\D/g, '');
     const q = await ctx.newPage();
     const errors = [];
     q.on('pageerror', (e) => errors.push(e.message));
@@ -2201,26 +2200,23 @@ const SCENARIOS = {
       check(c.path === new URL(root).pathname, `the address becomes the site's own (${c.path})`);
       await wait(1200);
       await qshot('cabin');
-      // «ALGO SE ROMPIÓ» from the cabin: a line, a contact, and where the visitor was goes along
+      // «ALGO SE ROMPIÓ» from the cabin: WhatsApp opens to the band, with where the visitor was and the error the page caught
+      await q.evaluate(() => { for (let i = 0; i < 2; i++) setTimeout(() => { throw new Error('amigxs: report test'); }, 0); });
+      await wait(400);
+      errors.splice(0, errors.length, ...errors.filter((m) => !m.includes('amigxs: report test'))); // (thrown on purpose)
       check(await q.locator('#report-open').isVisible(), '«ALGO SE ROMPIÓ» is on screen in the cabin');
-      await press('#report-open');
-      await q.locator('#report-msg').fill('Prueba: el botón del piso 3 no respondió');
-      await q.locator('#report-contact').fill('@prueba.amigxs');
-      await qshot('report');
-      await press('#report-send');
-      await q.waitForFunction(() => /Gracias/.test(document.getElementById('report-status').textContent), null, { timeout: 20000 });
-      const man = reports().find((row) => row[1] === 'Persona');
-      check(!!man && man[2] === 'Prueba: el botón del piso 3 no respondió' && man[3] === '@prueba.amigxs' && /cabin/.test(man[4]) && man[5].includes('×') && !!man[10],
-        `the report reached the sheet: «${man && man[2]}» · ${man && man[4]} · ${man && man[6]}`);
-      await q.waitForFunction(() => document.getElementById('report').hidden, null, { timeout: 8000 });
-      // an error nobody handles is reported by itself (and only once)
-      await q.evaluate(() => { for (let i = 0; i < 2; i++) setTimeout(() => { throw new Error('amigxs: automatic report test'); }, 0); });
-      const t0 = Date.now();
-      while (!reports().some((row) => row[1] === 'Automático') && Date.now() - t0 < 15000) await wait(300);
-      await wait(1500);
-      const auto = reports().filter((row) => row[1] === 'Automático');
-      check(auto.length === 1 && auto[0][2].includes('amigxs: automatic report test'), `an unhandled error was reported by itself, once (${auto.length}): ${auto[0] ? auto[0][2].slice(0, 90) : '—'}`);
-      errors.splice(0, errors.length, ...errors.filter((m) => !m.includes('amigxs: automatic report test'))); // (thrown on purpose)
+      const [chat] = await Promise.all([ctx.waitForEvent('page', { timeout: 10000 }), press('#report-open')]);
+      const wa = new URL(chat.url());
+      const text = wa.searchParams.get('text') || '';
+      log('WhatsApp message:\n      ' + text.split('\n').join('\n      '));
+      check(wa.hostname.endsWith('whatsapp.com') || wa.hostname === 'wa.me', `it opens WhatsApp (${wa.hostname})`);
+      check(wa.pathname.replace(/\D/g, '') === wantPhone || (wa.searchParams.get('phone') || '') === wantPhone, `to the band's number (${wantPhone})`);
+      const device = (/^Dispositivo: (.*)$/m.exec(text) || [])[1] || '';
+      const wantDevice = touch ? /^Android 14 · Chrome \d+ · / : /^(Windows NT|Mac OS X|Linux)[^·]* · (Edg|Chrome) \d+ · /; // the run's own browser
+      check(/Dónde: cabin/.test(text) && /Sonando: nada/.test(text) && wantDevice.test(device) && device.endsWith(`${size.width}×${size.height}${touch ? ' táctil' : ''}`),
+        `the message says where the visitor was, what was playing and the device (${device})`);
+      check((text.match(/amigxs: report test/g) || []).length === 1, 'the error the page caught goes inside it, once');
+      await chat.close();
       await q.reload();
       await q.waitForFunction(() => window.__eldom && window.__eldom.ready, null, { timeout: 30000 });
       await q.evaluate(() => window.__eldom.ready);
@@ -2230,7 +2226,7 @@ const SCENARIOS = {
       check(!v.length, 'no CSP violations' + (v.length ? ': ' + [...new Set(v)].join(' | ') : ''));
       check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     } catch (e) {
-      await qshot('failure').catch(() => {});
+      await qshot('session-failure').catch(() => {});
       throw e;
     } finally {
       await ctx.close();

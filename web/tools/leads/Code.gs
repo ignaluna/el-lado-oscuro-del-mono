@@ -6,8 +6,6 @@
  * Deployed as a web app (Execute as: Me · Who has access: Anyone); see LEEME.md. The site posts one sign-up per
  * request: a JSON body sent as text/plain, so browsers send it without a CORS preflight (Apps Script answers none),
  * and reads the JSON answer: { ok, id } · { ok, duplicate: true } · { ok: false, error: 'invalid' | 'busy' }.
- * The same address takes the reports of the early entrance (/amigxs): a body with kind: 'report' (the visitor's
- * «ALGO SE ROMPIÓ», or an error the page caught by itself) becomes one row of the "Reportes" sheet.
  *
  * The address is public, so everything is checked again here; the rules mirror the site's form (src/00-base.html,
  * `Lead`). Pure helpers come first so tools/leads/Code.test.cjs can run them in Node with an in-memory sheet.
@@ -19,12 +17,6 @@ var HEADERS = ['Fecha', 'Nombre', 'WhatsApp', 'Email', 'Instagram', 'Consentimie
 /** Columns (1-based) where an earlier sign-up of the same person would be. */
 var CONTACT_COLUMNS = { whatsapp: 3, email: 4, instagram: 5 };
 var LIMITS = { name: 80, consentText: 600, consentVersion: 40, source: 120, locale: 35, timeZone: 64 };
-var REPORT_SHEET = 'Reportes';
-var REPORT_HEADERS = ['Fecha', 'Tipo', 'Mensaje', 'Contacto', 'Dónde', 'Dispositivo', 'Escena', 'Sonando', 'Dirección', 'Contexto',
-  'Visita', 'ID'];
-/** Report fields, in column order after Fecha and Tipo, with their sizes. */
-var REPORT_LIMITS = { message: 1500, contact: 120, where: 200, device: 300, scene: 120, playing: 160, address: 300, context: 4000, visit: 40 };
-var REPORT_TYPES = { manual: 'Persona', error: 'Automático' };
 
 // ── pure helpers ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -67,19 +59,6 @@ function parseLead(text) {
   };
 }
 
-/**
- * Reads one posted report (already parsed). Returns it normalized, or { honeypot: true } for a bot; throws on anything
- * invalid. Message and contact are optional for a person's report; an automatic one always carries its error.
- */
-function parseReport(d) {
-  if (d.website) return { honeypot: true };
-  if (!Object.prototype.hasOwnProperty.call(REPORT_TYPES, d.type)) throw new Error('bad type');
-  var r = { type: REPORT_TYPES[d.type] };
-  for (var k in REPORT_LIMITS) r[k] = clip(d[k], REPORT_LIMITS[k]);
-  if (d.type === 'error' && !r.message) throw new Error('empty error');
-  return r;
-}
-
 /** A value the sheet must keep as typed: a leading = + - @ would turn it into a formula (or drop the "+"). */
 function asText(v) { return /^[=+\-@]/.test(v) ? "'" + v : v; }
 
@@ -88,21 +67,13 @@ function toRow(lead, when, id) {
     asText(lead.consentVersion), asText(lead.consentText), asText(lead.source), asText(lead.locale), asText(lead.timeZone), id];
 }
 
-function reportRow(r, when, id) {
-  var row = [when, r.type];
-  for (var k in REPORT_LIMITS) row.push(asText(r[k]));
-  row.push(id);
-  return row;
-}
-
 // ── the sheet ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-function ensureSheet(book, name, headers) {
-  name = name || SHEET_NAME; headers = headers || HEADERS;
-  var sheet = book.getSheetByName(name);
-  if (!sheet) sheet = book.insertSheet(name);
+function ensureSheet(book) {
+  var sheet = book.getSheetByName(SHEET_NAME);
+  if (!sheet) sheet = book.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     sheet.setFrozenRows(1);
   }
   return sheet;
@@ -128,12 +99,8 @@ function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function doGet() { return json({ ok: true, service: 'eldom-leads' }); }
 
 function doPost(e) {
-  var text = e && e.postData ? e.postData.contents : '';
-  var body = null;
-  try { body = JSON.parse(String(text || '')); } catch (err) { /* parseLead refuses it below */ }
-  if (body && typeof body === 'object' && !Array.isArray(body) && body.kind === 'report') return postReport(body);
   var lead;
-  try { lead = parseLead(text); } catch (err) { return json({ ok: false, error: 'invalid' }); }
+  try { lead = parseLead(e && e.postData ? e.postData.contents : ''); } catch (err) { return json({ ok: false, error: 'invalid' }); }
   if (lead.honeypot) return json({ ok: true, id: Utilities.getUuid() }); // a bot: pretend, store nothing
   var lock = LockService.getScriptLock(); // one writer at a time: the duplicate check and the new row go together
   if (!lock.tryLock(20000)) return json({ ok: false, error: 'busy' });
@@ -144,25 +111,6 @@ function doPost(e) {
     var id = Utilities.getUuid();
     var when = Utilities.formatDate(new Date(), book.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     var row = toRow(lead, when, id);
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
-    return json({ ok: true, id: id });
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/** One report, one row of "Reportes": no duplicate check (the same problem twice is worth knowing). */
-function postReport(d) {
-  var report;
-  try { report = parseReport(d); } catch (err) { return json({ ok: false, error: 'invalid' }); }
-  if (report.honeypot) return json({ ok: true, id: Utilities.getUuid() });
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return json({ ok: false, error: 'busy' });
-  try {
-    var book = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ensureSheet(book, REPORT_SHEET, REPORT_HEADERS);
-    var id = Utilities.getUuid();
-    var row = reportRow(report, Utilities.formatDate(new Date(), book.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss'), id);
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
     return json({ ok: true, id: id });
   } finally {

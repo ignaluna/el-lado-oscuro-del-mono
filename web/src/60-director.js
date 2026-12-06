@@ -918,7 +918,6 @@ const Input = (() => {
     if (Room.inspecting() && !Room.busy) Room.backStep();
   }
   function escape() {
-    if (Report.isOpen) { Report.close(); return; }
     if (SpNotice.isOpen) { SpNotice.close(); return; }
     if (!$('#privacy').hidden) { $('#privacy').hidden = true; $('#privacy-link').focus(); return; }
     if (App.overlay === 'level') { Level.keep(); return; }
@@ -1231,9 +1230,7 @@ function initUI() {
   $('#fr-listen').addEventListener('click', () => Friends.listen());
   $('#fr-enter').addEventListener('click', () => Friends.enter());
   window.addEventListener('resize', () => Friends.place());
-  $('#report-open').addEventListener('click', () => Report.open());
-  $('#report-close').addEventListener('click', () => Report.close());
-  $('#report-send').addEventListener('click', () => Report.submit());
+  for (const ev of ['pointerdown', 'focus', 'click']) $('#report-open').addEventListener(ev, () => Report.refresh()); // (the click runs before the link opens)
   $('#cap-invited-go').addEventListener('click', () => { const tr = Gate.pending(); if (tr) Gate.open(tr); });
   window.addEventListener('hashchange', () => {
     const tr = Links.trackFromHash();
@@ -1324,7 +1321,6 @@ async function boot() {
     else { world.countdown.alpha = 0; world.say.subtitle.alpha = 0; launch(false); }
   } else if (GALLERY.enabled && location.hash === '#' + GALLERY.id) Gallery.apply();
   App.booted = true;
-  Report.flush(); // reports that waited on this device (quietly, in the background)
   const ready = new Promise((res) => { App.readyResolve = res; });
   startLoop();
   await ready;
@@ -1341,7 +1337,7 @@ async function boot() {
   let readyRes;
   window.__eldom = {
     ready: new Promise((res) => { readyRes = res; }),
-    config: () => ({ platforms: [...PLATFORMS], release: RELEASE_AT, demo: DEMO_ALBUM, gallery: { enabled: GALLERY.enabled, pieces: GALLERY.pieces.map(({ id, src, title, caption, thanks }) => ({ id, src, title, caption, thanks })), thanks: GALLERY.thanks.lines }, tracks: tracks.map((t) => ({ album: t.album, floor: t.floor, id: t.id, title: t.title, chapter: t.chapter || null, element: t.element || null, youtubeVideoId: t.youtubeVideoId, youtubeStartSeconds: t.youtubeStartSeconds, spotifyTrackUri: t.spotifyTrackUri, spotifyAlbumId: t.spotifyAlbumId, durationSeconds: t.durationSeconds })), level: { floor: Level.floor(), trackId: LEVEL.trackId, symbols: LEVEL.symbols, stones: LEVEL.stones }, rooms: Object.keys(ROOMS), catalog: App.catalog || [],
+    config: () => ({ platforms: [...PLATFORMS], release: RELEASE_AT, reportWhatsapp: REPORT_WHATSAPP, demo: DEMO_ALBUM, gallery: { enabled: GALLERY.enabled, pieces: GALLERY.pieces.map(({ id, src, title, caption, thanks }) => ({ id, src, title, caption, thanks })), thanks: GALLERY.thanks.lines }, tracks: tracks.map((t) => ({ album: t.album, floor: t.floor, id: t.id, title: t.title, chapter: t.chapter || null, element: t.element || null, youtubeVideoId: t.youtubeVideoId, youtubeStartSeconds: t.youtubeStartSeconds, spotifyTrackUri: t.spotifyTrackUri, spotifyAlbumId: t.spotifyAlbumId, durationSeconds: t.durationSeconds })), level: { floor: Level.floor(), trackId: LEVEL.trackId, symbols: LEVEL.symbols, stones: LEVEL.stones }, rooms: Object.keys(ROOMS), catalog: App.catalog || [],
       book: { opening: BOOK.opening.map((p) => p.id), pages: BOOK.pages.map((p) => ({ id: p.id, foundIn: p.foundIn })), closing: BOOK.closing.id, back: BOOK.back.id }, bookText: BOOK_TEXT }),
     state() {
       const port = PlayerPortal.current;
