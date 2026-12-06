@@ -144,6 +144,11 @@ const CSP = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join('; ');
+// The early entrance (FRIENDS in the config): the mail's link, /amigxs, is the same page. Netlify serves it with a rewrite
+// ("_redirects"; /amigxs/ matches too) and search engines are asked to leave it out.
+const friends = (/const FRIENDS = \{\s*path: "([a-z0-9-]+)"/.exec(body) || [])[1];
+if (!friends) { console.error('build: FRIENDS.path not found'); process.exit(1); }
+fs.writeFileSync(path.join(DIST, '_redirects'), `# The early entrance for the people who signed up: same page (see FRIENDS in src/00-base.html).\n/${friends}  /index.html  200\n`);
 fs.writeFileSync(path.join(DIST, '_headers'), [
   '# Recommended headers for the site (Netlify / Cloudflare Pages "_headers" format; other hosts: same values).',
   '# Referrer-Policy must send the origin: YouTube refuses embeds without it (error 153).',
@@ -157,6 +162,9 @@ fs.writeFileSync(path.join(DIST, '_headers'), [
   '  Cache-Control: no-cache',
   '/index.html',
   '  Cache-Control: no-cache',
+  `/${friends}`,
+  '  Cache-Control: no-cache',
+  '  X-Robots-Tag: noindex',
   '',
 ].join('\n'));
-console.log(`dist → index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB, portada.jpg, favicon.svg, _headers${galSrcs.length ? `, galeria/ (${galSrcs.length})` : ''}${artSrcs.length ? `, portadas/ (${artSrcs.length})` : ''}${SITE ? ' · site ' + SITE : ' · invitations use the page address'}${RELEASE ? ' · DEV chip hidden · Metricool on' : ''}`);
+console.log(`dist → index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB, portada.jpg, favicon.svg, _headers, _redirects (/${friends})${galSrcs.length ? `, galeria/ (${galSrcs.length})` : ''}${artSrcs.length ? `, portadas/ (${artSrcs.length})` : ''}${SITE ? ' · site ' + SITE : ' · invitations use the page address'}${RELEASE ? ' · DEV chip hidden · Metricool on' : ''}`);

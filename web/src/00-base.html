@@ -398,6 +398,36 @@ button{font-family:inherit;color:inherit}
 }
 /* the one-time line on how to move and look: it can be tapped away */
 #cap-hint.tap{pointer-events:auto;cursor:pointer;min-height:44px;display:flex;align-items:center}
+
+/* ---- /amigxs: the early entrance (a dedication, the record in order, the elevator); below the player (z 30) ---- */
+#amigxs{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 24px) 18px calc(env(safe-area-inset-bottom,0px) + 24px);text-align:center;background:radial-gradient(ellipse at 50% 55%,rgba(20,18,16,.62),rgba(0,0,0,.9));transition:padding .4s ease}
+#fr-card{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:34em;margin:auto}
+#fr-intro{display:flex;flex-direction:column;align-items:center;gap:16px}
+#fr-title{margin:0;font-family:var(--f-display);font-style:italic;font-weight:400;font-size:clamp(28px,6vw,52px);line-height:1.1;color:var(--ivory);text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+#fr-dedication p{margin:0 0 10px;font-family:var(--f-mono);font-size:15px;line-height:1.6;color:rgba(235,229,213,.88);text-shadow:0 1px 0 #000;text-wrap:pretty}
+#fr-dedication p:last-child{margin-bottom:0}
+.fr-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 16px;margin-top:10px}
+.fr-act{min-height:48px;min-width:210px;padding:12px 20px 12px calc(20px + .24em);border:0;cursor:pointer;font-family:var(--f-caps);font-size:12px;letter-spacing:.24em;color:var(--ivory);background:rgba(13,13,16,.55);
+  box-shadow:inset 0 0 0 1px rgba(235,229,213,.4);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.fr-main{min-height:58px;font-size:13px;background-color:#211e17;background-image:var(--metal-noise,none),repeating-radial-gradient(circle at 50% 50%,rgba(235,229,213,.0) 0 3px,rgba(235,229,213,.07) 3px 4px);
+  box-shadow:inset 0 0 0 1px rgba(235,229,213,.5),inset 0 0 0 6px #17140f,inset 0 0 0 7px rgba(235,229,213,.22)}
+.fr-act:hover,.fr-act:focus-visible{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--ivory),inset 0 0 0 6px #17140f,inset 0 0 0 7px rgba(235,229,213,.4)}
+.fr-act:active{transform:translateY(1px)}
+.fr-act:disabled{opacity:.45;cursor:default;transform:none}
+#fr-disc{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;min-height:0}
+#fr-list{list-style:none;margin:0;padding:0;width:min(440px,100%);min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#fr-list button{display:flex;align-items:baseline;gap:12px;width:100%;min-height:44px;padding:9px 10px;background:none;border:0;border-bottom:1px solid rgba(235,229,213,.12);cursor:pointer;text-align:left;color:rgba(235,229,213,.72);transition:color .3s,box-shadow .3s}
+#fr-list button:hover,#fr-list button:focus-visible{color:var(--ivory)}
+#fr-list button[aria-current="true"]{color:var(--ivory);box-shadow:inset 3px 0 0 var(--fr-accent,#ebe5d5)}
+.fr-n{flex:none;width:2.2em;font-family:var(--f-caps);font-size:11px;letter-spacing:.2em;color:rgba(235,229,213,.5)}
+.fr-t{flex:1;font-family:var(--f-display);font-style:italic;font-size:18px;line-height:1.2}
+.fr-d{flex:none;font-family:var(--f-mono);font-size:12px;color:rgba(235,229,213,.5)}
+/* listening: the list fits between the sound toggle and the player (it scrolls on short screens), the elevator below it */
+#amigxs.listening{padding-top:calc(env(safe-area-inset-top,0px) + 56px)}
+#amigxs.listening #fr-card{margin:0 auto;max-height:100%;justify-content:center}
+#amigxs.listening #fr-intro,#amigxs.listening #fr-listen{display:none}
+#amigxs.listening .fr-acts{margin-top:4px}
+@media (max-width:639px),(max-height:700px){#fr-list button{min-height:40px;padding:6px 10px}.fr-t{font-size:17px}}
 </style>
 
 <div id="stage" aria-hidden="true"></div>
@@ -520,6 +550,25 @@ button{font-family:inherit;color:inherit}
   <button id="g-close" class="plate-x" type="button">AHORA NO</button>
 </div>
 
+<div id="amigxs" hidden role="dialog" aria-labelledby="fr-title">
+  <div id="fr-card">
+    <div id="fr-intro">
+      <p id="fr-pre" class="gate-pre"></p>
+      <h2 id="fr-title"></h2>
+      <div id="fr-dedication"></div>
+      <p id="fr-sign" class="gate-pre"></p>
+    </div>
+    <div id="fr-disc" hidden>
+      <p class="gate-pre">EL LADO OSCURO DEL MONO</p>
+      <ol id="fr-list" aria-label="Las nueve canciones, en orden"></ol>
+    </div>
+    <div class="fr-acts">
+      <button id="fr-listen" class="fr-act fr-main" type="button">ESCUCHAR EL DISCO</button>
+      <button id="fr-enter" class="fr-act" type="button">ENTRAR AL ELEVADOR</button>
+    </div>
+  </div>
+</div>
+
 <div id="privacy" hidden role="dialog" aria-labelledby="privacy-title">
   <h3 id="privacy-title">POLÍTICA DE PRIVACIDAD</h3>
   <p>Usamos tus datos solo para avisarte del lanzamiento de El Lado Oscuro del Mono y mandarte novedades de Monos del Ambiente por las vías que elegiste. No los compartimos con nadie. Podés darte de baja cuando quieras respondiendo cualquier mensaje. <span id="privacy-where">En esta versión de prueba, el registro queda guardado solo en este navegador.</span></p>
@@ -578,6 +627,22 @@ button{font-family:inherit;color:inherit}
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 /** Release moment, ISO 8601 with offset (Montevideo, UTC-3). Temporary: replace freely. */
 const RELEASE_AT = "2026-12-11T11:11:00-03:00";
+/**
+ * Early entrance for the people who signed up: the link in their mail is this page's address plus "/amigxs" (no login).
+ * It opens with the dedication and two ways in: the record, its nine songs in order, or the elevator, open before
+ * RELEASE_AT. A device that opened the link once keeps the building open (localStorage "eldom.amigxs").
+ * The dedication is a draft: replace these lines freely.
+ */
+const FRIENDS = {
+  path: "amigxs",
+  pre: "ENTRADA ANTICIPADA",
+  title: "Para vos, que esperaste con nosotros",
+  lines: [
+    "Te anotaste antes de que existiera. Por eso el disco llega primero a vos, antes del 11 de diciembre.",
+    "Gracias por acompañar.",
+  ],
+  signature: "MONOS DEL AMBIENTE",
+};
 /** "#privacidad" opens the in-scene note; set an https URL to link to the real policy. */
 const PRIVACY_URL = "#privacidad";
 /**

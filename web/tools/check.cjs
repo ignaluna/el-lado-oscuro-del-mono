@@ -86,6 +86,18 @@ function distHeaders(urlPath) {
   }
   return out;
 }
+/** The page's early entrance (FRIENDS.path in src/00-base.html): /amigxs serves the same page. */
+const FRIENDS_PATH = (/const FRIENDS = \{\s*path: "([a-z0-9-]+)"/.exec(fs.readFileSync(path.join(ROOT, 'src', '00-base.html'), 'utf8')) || [])[1];
+/** The file a 200 rewrite in dist/_redirects serves for a path (Netlify matches with or without a trailing slash). */
+function distRewrite(urlPath) {
+  const file = path.join(DIST, '_redirects');
+  if (!fs.existsSync(file)) return null;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const [from, to, status] = line.trim().split(/\s+/);
+    if (from && !from.startsWith('#') && status === '200' && from.replace(/\/$/, '') === urlPath.replace(/\/$/, '')) return to.replace(/^\//, '');
+  }
+  return null;
+}
 const TYPES = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp' };
 
 /**
@@ -163,7 +175,7 @@ function startServer(port, csp, dist, host = '127.0.0.1') {
   const server = http.createServer((req, res) => {
     if (dist) {
       const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      const rel = p === '/' ? 'index.html' : p.slice(1);
+      const rel = p === '/' ? 'index.html' : distRewrite(p) || p.slice(1);
       const file = path.join(DIST, rel);
       if (rel.includes('..') || rel.startsWith('_') || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', ...distHeaders(p) });
@@ -174,7 +186,8 @@ function startServer(port, csp, dist, host = '127.0.0.1') {
       res.writeHead(200, { 'content-type': TYPES[path.extname(gal[1])] || 'image/jpeg', 'cache-control': 'no-store' });
       return res.end(fs.readFileSync(path.join(ROOT, 'assets', 'galeria', gal[1])));
     }
-    if (req.url !== '/' && !req.url.startsWith('/?') && !req.url.startsWith('/#')) {
+    const at = req.url.split(/[?#]/)[0];
+    if (at !== '/' && at.replace(/\/$/, '') !== '/' + FRIENDS_PATH) { // the page, also at the early entrance (/amigxs)
       res.writeHead(404);
       return res.end();
     }
@@ -2099,6 +2112,100 @@ const ROOM_WALKS = {
 };
 
 const SCENARIOS = {
+  // The early entrance (/amigxs) as the mail's link opens it: a fresh session (nothing stored), the dedication and its two
+  // buttons; "Escuchar el disco" → the first song plays from that one tap (nothing inside the player is touched), with the
+  // nine songs listed in the band's order; a song from the list plays from its own start; "Entrar al Elevador" → the cabin,
+  // at the site's own address, and the building stays open on that device after a reload. Meanwhile the public page
+  // still counts down for everyone else. Run with --viewport mobile (or both), and with --url for the deployed site.
+  async amigxs(p, shot, log) {
+    const check = (ok, what) => { log((ok ? 'ok    ' : 'FAIL  ') + what); if (!ok) throw new Error(what); };
+    const cfg = await ev(p, () => window.__eldom.config());
+    const record = cfg.tracks.filter((t) => t.album === 'elodm').sort((a, b) => a.floor - b.floor);
+    const before = Date.parse(cfg.release) > Date.now();
+    const pub = await state(p);
+    if (before) check(pub.phase === 'prelaunch' && !pub.friends.admitted, 'the public page still counts down for a visitor without the link');
+    const size = p.viewportSize();
+    const vp = Object.keys(VIEWPORTS).find((k) => VIEWPORTS[k].viewport.width === size.width && VIEWPORTS[k].viewport.height === size.height) || 'desktop'; // the run's own device
+    const touch = !!VIEWPORTS[vp].hasTouch;
+    const root = p.url().split('#')[0].split('?')[0];
+    const link = new URL(FRIENDS_PATH, root).href;
+    const ctx = await p.context().browser().newContext(VIEWPORTS[vp]); // a new session: no storage, no earlier visit
+    if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(root) || flag('dist')) await ctx.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`)); });
+    await ctx.route(/^https:\/\/tracker\.metricool\.com\//, (route) => TrackerMock.fulfill(route)); // never a visit from a test
+    const q = await ctx.newPage();
+    const errors = [];
+    q.on('pageerror', (e) => errors.push(e.message));
+    const qshot = async (label) => { const file = path.join(SHOTS, `${vp}-amigxs-${label}.png`); await q.screenshot({ path: file }); log(`shot ${path.relative(ROOT, file)}`); };
+    const press = (sel) => (touch ? q.locator(sel).first().tap({ timeout: 8000 }) : q.locator(sel).first().click({ timeout: 8000 }));
+    const qs = () => q.evaluate(() => window.__eldom.state());
+    const until = async (pred, ms) => { const t0 = Date.now(); let s = await qs(); while (!pred(s) && Date.now() - t0 < ms) { await wait(300); s = await qs(); } return s; };
+    try {
+      const res = await q.goto(link);
+      check(!!res && res.status() === 200, `${link} answers 200 (${res && res.status()})`);
+      await q.waitForFunction(() => window.__eldom && window.__eldom.ready, null, { timeout: 30000 });
+      await q.evaluate(() => window.__eldom.ready);
+      await q.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 20000 });
+      const a = await qs();
+      check(a.friends.here && a.friends.admitted && a.overlay === 'amigxs' && a.friends.view === 'dedication', `the link opens the dedication (overlay ${a.overlay}, view ${a.friends.view})`);
+      check(a.remainingMs <= 0, 'this device finds the building open (no countdown)');
+      const title = (await q.locator('#fr-title').textContent()).trim(), lines = await q.locator('#fr-dedication p').count();
+      check(!!title && lines > 0 && (await q.locator('#fr-title').isVisible()), `dedication shown: «${title}» (${lines} lines)`);
+      check((await q.locator('#fr-listen').isVisible()) && (await q.locator('#fr-listen').textContent()).trim() === 'ESCUCHAR EL DISCO', 'main button «ESCUCHAR EL DISCO» visible');
+      check((await q.locator('#fr-enter').isVisible()) && (await q.locator('#fr-enter').textContent()).trim() === 'ENTRAR AL ELEVADOR', 'button «ENTRAR AL ELEVADOR» visible');
+      check((await q.locator('iframe').count()) === 0, 'no player before the tap');
+      await qshot('dedication');
+
+      await press('#fr-listen');
+      await q.waitForSelector('iframe[src*="youtube.com/embed"]', { timeout: 15000 });
+      const src = await q.locator('iframe[src*="youtube.com/embed"]').getAttribute('src');
+      check(src.includes('/embed/' + record[0].youtubeVideoId) && src.includes(`start=${record[0].youtubeStartSeconds}&`) && src.includes('autoplay=1'), `the player opens at the first song (${src.split('?')[0].split('/').pop()}, start=${record[0].youtubeStartSeconds}, autoplay)`);
+      const b = await qs();
+      check(JSON.stringify(b.friends.list) === JSON.stringify(record.map((t) => t.id)), `the nine songs, in order: ${record.map((t) => t.title).join(' · ')}`);
+      const shown = (await q.locator('#fr-list .fr-t').allTextContents()).map((s) => s.trim());
+      check(JSON.stringify(shown) === JSON.stringify(record.map((t) => t.title)), 'the list shows their titles in that order');
+      // it must start by itself: nothing inside the player is clicked (an ad that starts counts as started, then it is skipped when allowed)
+      const tTap = Date.now();
+      const yt = q.frameLocator('iframe[src*="youtube.com/embed"]');
+      const adShowing = async () => (await yt.locator('.html5-video-player.ad-showing, .ytp-ad-player-overlay, .ytp-ad-text').count().catch(() => 0)) > 0;
+      let s1 = await until((s) => s.portal && s.portal.playing, 20000), sawAd = false;
+      if (!(s1.portal && s1.portal.playing)) sawAd = await adShowing();
+      check(!!(s1.portal && s1.portal.playing) || sawAd, `the first song starts from the tap alone, in ${((Date.now() - tTap) / 1000).toFixed(1)} s${sawAd ? ' (an ad first)' : ''}`);
+      const inFirst = (s) => s.portal && s.portal.playing && s.portal.diag.currentTime > 0.5 && s.portal.diag.currentTime < record[1].youtubeStartSeconds;
+      const tAd = Date.now();
+      for (s1 = await qs(); !inFirst(s1) && Date.now() - tAd < 150000; s1 = await until(inFirst, 3000)) {
+        if (await adShowing()) { sawAd = true; await yt.locator('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern, button[id^="skip-button"]').first().click({ timeout: 1000 }).catch(() => {}); }
+      }
+      check(inFirst(s1) && s1.friends.current === record[0].id, `«${record[0].title}» is playing at ${(s1.portal.diag.currentTime || 0).toFixed(1)} s and is marked in the list`);
+      await qshot('playing');
+
+      const third = record[2];
+      await press(`#fr-list button[data-track="${third.id}"]`);
+      await wait(800);
+      const src3 = await q.locator('iframe[src*="youtube.com/embed"]').getAttribute('src');
+      const s3 = await until((s) => s.portal && s.portal.playing && s.portal.diag.currentTime >= third.youtubeStartSeconds - 1, 25000);
+      check(src3.includes(`start=${third.youtubeStartSeconds}&`) && s3.friends.current === third.id, `a song from the list plays from its start: «${third.title}» (${third.youtubeStartSeconds} s)${s3.portal && s3.portal.playing ? ` at ${s3.portal.diag.currentTime.toFixed(1)} s` : ' (not playing yet: an ad?)'}`);
+
+      await press('#fr-enter');
+      const c = await until((s) => s.phase === 'cabin', 25000);
+      check(c.phase === 'cabin' && !c.overlay && !c.portal, `«ENTRAR AL ELEVADOR» walks into the cabin (phase ${c.phase}, player ${c.portal ? 'open' : 'closed'})`);
+      check(c.path === new URL(root).pathname, `the address becomes the site's own (${c.path})`);
+      await wait(1200);
+      await qshot('cabin');
+      await q.reload();
+      await q.waitForFunction(() => window.__eldom && window.__eldom.ready, null, { timeout: 30000 });
+      await q.evaluate(() => window.__eldom.ready);
+      const r = await until((s) => s.phase === 'open', 15000);
+      check(r.phase === 'open' && r.remainingMs <= 0, `after a reload at the site's address the building stays open on this device (phase ${r.phase})`);
+      const v = await q.evaluate(() => window.__csp || []);
+      check(!v.length, 'no CSP violations' + (v.length ? ': ' + [...new Set(v)].join(' | ') : ''));
+      check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    } catch (e) {
+      await qshot('failure').catch(() => {});
+      throw e;
+    } finally {
+      await ctx.close();
+    }
+  },
   async smoke(p, shot, log) {
     await shot('prelaunch');
     const vp = p.viewportSize();
