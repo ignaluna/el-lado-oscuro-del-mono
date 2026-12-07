@@ -2155,11 +2155,11 @@ const SCENARIOS = {
       const a = await qs();
       check(a.friends.here && a.friends.admitted && a.overlay === 'amigxs' && a.friends.view === 'dedication', `the link opens the dedication (overlay ${a.overlay}, view ${a.friends.view})`);
       check(a.remainingMs <= 0, 'this device finds the building open (no countdown)');
-      const title = (await q.locator('#fr-title').textContent()).trim(), lines = await q.locator('#fr-dedication p').count();
-      check(!!title && lines > 0 && (await q.locator('#fr-title').isVisible()), `dedication shown: «${title}» (${lines} lines)`);
+      const lines = await q.locator('#fr-dedication p').count();
+      check(lines > 0 && (await q.locator('#fr-dedication').isVisible()) && (await q.locator('#fr-title').count()) === 0, `dedication shown with no headline (${lines} lines)`);
       check((await q.locator('#fr-enter.fr-main').isVisible()) && (await q.locator('#fr-enter').textContent()).trim() === 'ENTRAR AL ELEVADOR', 'main button «ENTRAR AL ELEVADOR» visible');
       check((await q.locator('#fr-listen:not(.fr-main)').isVisible()) && (await q.locator('#fr-listen').textContent()).trim() === 'ESCUCHAR EL DISCO', 'second button «ESCUCHAR EL DISCO» visible');
-      check((await q.locator('#fr-dedication').textContent()).includes('ALGO SE ROMPIÓ') && (await q.locator('#report-open').isVisible()), 'the dedication asks for reports and «ALGO SE ROMPIÓ» is on screen');
+      check(!(await q.locator('#fr-dedication').textContent()).includes('ALGO SE ROMPIÓ') && (await q.locator('#report-open').isVisible()), 'the dedication is only a note and «ALGO SE ROMPIÓ» is on screen');
       check((await q.locator(PLAYER_FRAMES).count()) === 0, 'no player before the tap');
       await qshot('dedication');
 
