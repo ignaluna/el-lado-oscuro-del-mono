@@ -1,8 +1,8 @@
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // FRIENDS  (/amigxs: the early entrance for the people who signed up — a dedication, the record in order, the elevator)
 //   The link in their mail is the site's address plus "/amigxs": no login. Opening it admits the device, which then sees
-//   the building open before RELEASE_AT (FRIENDS in the config). The dedication asks them to report what breaks
-//   (WhatsApp, src/59-report.js); "Entrar al Elevador" is the main way in. "Escuchar el disco" opens the official player at the
+//   the building open before RELEASE_AT (FRIENDS in the config). The dedication is a personal note; reporting what
+//   breaks is left to «ALGO SE ROMPIÓ» at the top (WhatsApp, src/59-report.js); "Entrar al Elevador" is the main way in. "Escuchar el disco" opens the official player at the
 //   first song: the album video carries the nine in order, and the list beside it follows the one that sounds and jumps
 //   to any other. "Entrar al Elevador" stops the record, takes the site's own address and walks into the cabin.
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -36,7 +36,6 @@ const Friends = {
     world.exposure = 0.5;
     App.overlay = 'amigxs';
     $('#fr-pre').textContent = FRIENDS.pre;
-    $('#fr-title').textContent = FRIENDS.title;
     $('#fr-dedication').replaceChildren(...FRIENDS.lines.map((line) => h('p', { text: line })));
     $('#fr-sign').textContent = FRIENDS.signature || '';
     $('#fr-sign').hidden = !FRIENDS.signature;
@@ -48,7 +47,7 @@ const Friends = {
     this.show('dedication');
     $('#amigxs').hidden = false;
     $('#fr-enter').focus({ preventScroll: true });
-    live(`${FRIENDS.title}. ${FRIENDS.lines.join(' ')}`);
+    live(FRIENDS.lines.join(' '));
     syncUI();
   },
   show(view) {

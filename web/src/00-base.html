@@ -403,7 +403,6 @@ button{font-family:inherit;color:inherit}
 #amigxs{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 24px) 18px calc(env(safe-area-inset-bottom,0px) + 24px);text-align:center;background:radial-gradient(ellipse at 50% 55%,rgba(20,18,16,.62),rgba(0,0,0,.9));transition:padding .4s ease}
 #fr-card{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:34em;margin:auto}
 #fr-intro{display:flex;flex-direction:column;align-items:center;gap:16px}
-#fr-title{margin:0;font-family:var(--f-display);font-style:italic;font-weight:400;font-size:clamp(28px,6vw,52px);line-height:1.1;color:var(--ivory);text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.7)}
 #fr-dedication p{margin:0 0 10px;font-family:var(--f-mono);font-size:15px;line-height:1.6;color:rgba(235,229,213,.88);text-shadow:0 1px 0 #000;text-wrap:pretty}
 #fr-dedication p:last-child{margin-bottom:0}
 .fr-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 16px;margin-top:10px}
@@ -554,11 +553,10 @@ button{font-family:inherit;color:inherit}
   <button id="g-close" class="plate-x" type="button">AHORA NO</button>
 </div>
 
-<div id="amigxs" hidden role="dialog" aria-labelledby="fr-title">
+<div id="amigxs" hidden role="dialog" aria-labelledby="fr-pre">
   <div id="fr-card">
     <div id="fr-intro">
       <p id="fr-pre" class="gate-pre"></p>
-      <h2 id="fr-title"></h2>
       <div id="fr-dedication"></div>
       <p id="fr-sign" class="gate-pre"></p>
     </div>
@@ -634,20 +632,19 @@ button{font-family:inherit;color:inherit}
 const RELEASE_AT = "2026-12-11T11:11:00-03:00";
 /**
  * Early entrance for the people who signed up: the link in their mail is this page's address plus "/amigxs" (no login).
- * They come first, and to help: the dedication says the building is almost ready and asks them to tell us when
- * something breaks («ALGO SE ROMPIÓ» opens WhatsApp, src/59-report.js). Then two ways in: the elevator (the main one: the ride is
+ * They come first, and to help: the dedication is a personal note only, and asking them to tell us when something breaks is
+ * left to «ALGO SE ROMPIÓ» at the top (it opens WhatsApp, src/59-report.js). Then two ways in: the elevator (the main one: the ride is
  * what needs testing) or the record, its nine songs in order. A device that opened the link once keeps the building
  * open before RELEASE_AT (localStorage "eldom.amigxs"). The dedication is a draft: replace these lines freely.
  */
 const FRIENDS = {
   path: "amigxs",
   pre: "ENTRADA ANTICIPADA",
-  title: "Sos de las primeras personas en entrar",
   lines: [
-    "El disco sale el 11 de diciembre. Antes de abrirle las puertas a todo el mundo, queremos que lo recorras vos.",
-    "Todavía no está terminado. Si algo se rompe, se traba o no se entiende, tocá «ALGO SE ROMPIÓ», arriba a la derecha: se abre WhatsApp con un mensaje para nosotros y vos solo contás qué pasó. Nos ayuda más de lo que imaginás.",
+    "Gracias por la vida compartida. Algo de lo que vivimos juntos quedó en estas canciones y tenía ganas de que las escucharas antes de que salga el disco.",
+    "Un abrazo,",
   ],
-  signature: "MONOS DEL AMBIENTE",
+  signature: "Igna",
 };
 /**
  * «ALGO SE ROMPIÓ» (only on devices that came in through FRIENDS.path) opens WhatsApp to this number, with a message
